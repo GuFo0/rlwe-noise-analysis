@@ -115,6 +115,7 @@ class BFVScheme:
         cs = self.evaluate(ct, s)
         return center_mod(scale_and_round(cs, p.t, p.q), p.t)
 
+    # ? Noise stored inside the ciphertext
     def critical_noise(
         self, ct: Ciphertext, m_true: np.ndarray, s: np.ndarray
     ) -> np.ndarray:
@@ -124,6 +125,7 @@ class BFVScheme:
         cs = self.evaluate(ct, s)
         return sub_mod(cs, delta_m, p.q)
 
+    # ? Exact error that decrypt actually hits when rounding.
     def effective_decryption_error(
         self, ct: Ciphertext, m_true: np.ndarray, s: np.ndarray
     ) -> np.ndarray:
@@ -131,6 +133,7 @@ class BFVScheme:
         m_centered = center_mod(self._validate_poly(m_true, "m_true"), p.t)
         v = self.critical_noise(ct, m_centered, s)
 
+        # ? Basically when t does not divide q the message leaks a small error during decryption
         if p.r_t_q == 0:
             return v.astype(np.float64)
 
