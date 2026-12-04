@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from scipy.special import erfcinv
 
 from rlwe_core.bfv import BFVScheme, _scale_plaintext
 from rlwe_core.params import RLWEParams
@@ -14,12 +15,19 @@ from rlwe_core.ring import center_mod, negacyclic_mul, scale_and_round, sub_mod
 
 
 def wilson_ci(
-    successes: int, total: int, z: float = 1.959963984540054
+    successes: int, total: int, confidence: float = 0.95
 ) -> tuple[float, float]:
     if total <= 0:
         return 0.0, 1.0
-    p_hat = successes / total
+    if total <= 0:
+        return 0.0, 1.0
+    if not (0.0 < confidence < 1.0):
+        raise ValueError(f"confidence must be in (0, 1), got {confidence}.")
+
+    z = math.sqrt(2.0) * float(erfcinv(1.0 - confidence))
     z2 = z * z
+
+    p_hat = successes / total
     denom = 1.0 + z2 / total
     center = (p_hat + z2 / (2.0 * total)) / denom
     half_width = (
