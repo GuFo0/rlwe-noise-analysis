@@ -30,7 +30,7 @@ def _expect_raises(exc_type: type[Exception], fn, *args, **kwargs) -> None:
 
 
 # ----------------------------------------------------------------------
-# 1. Parameters: validation, big-int precision, and tiny-DFR stability
+# # 1. Parameters: validation, big-int precision, and tiny-DFR stability
 # ----------------------------------------------------------------------
 def test_params_validation_and_bigint() -> None:
     # Non-power-of-two n and q <= t must be rejected
@@ -51,14 +51,15 @@ def test_params_validation_and_bigint() -> None:
 
 
 # ----------------------------------------------------------------------
-# 2. Ring math: centered mod boundaries and negacyclic wrap (x^n = -1)
+# # 2. Ring math: centered mod boundaries and negacyclic wrap (x^n = -1)
 # ----------------------------------------------------------------------
 def test_ring_center_mod_and_negacyclic_wrap() -> None:
     arr = np.array([-3, -2, -1, 0, 1, 2, 3, 4], dtype=np.int64)
 
     # Even modulus 4 -> (-2, 2] = {-1, 0, 1, 2}
-    assert np.array_equal(center_mod(arr, 4), np.array([-1, 2, -1, 0, 1, 2, -1, 0]))
-    # Odd modulus 5 -> (-2.5, 2.5] = {-2, -1, 0, 1, 2}
+    assert np.array_equal(
+        center_mod(arr, 4), np.array([1, 2, -1, 0, 1, 2, -1, 0])
+    )  # Odd modulus 5 -> (-2.5, 2.5] = {-2, -1, 0, 1, 2}
     assert np.array_equal(center_mod(arr, 5), np.array([2, -2, -1, 0, 1, 2, -2, -1]))
 
     # In Z[x]/(x^4 + 1): x^3 * x = x^4 = -1
@@ -68,7 +69,7 @@ def test_ring_center_mod_and_negacyclic_wrap() -> None:
 
 
 # ----------------------------------------------------------------------
-# 3. Ring math: algebraic laws, overflow fallback, and exact rounding
+# # 3. Ring math: algebraic laws, overflow fallback, and exact rounding
 # ----------------------------------------------------------------------
 def _naive_negacyclic_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Reference O(n^2) pure-Python big-int negacyclic multiplication."""
@@ -129,7 +130,7 @@ def test_ring_identities_and_bigint_overflow() -> None:
 
 
 # ----------------------------------------------------------------------
-# 4. Distributions: seed determinism, intervals, and empirical moments
+# # 4. Distributions: seed determinism, intervals, and empirical moments
 # ----------------------------------------------------------------------
 def test_distributions() -> None:
     s1 = RingSampler(seed=42)
@@ -165,7 +166,7 @@ def test_distributions() -> None:
 
 
 # ----------------------------------------------------------------------
-# 5. BFV: fresh encrypt/decrypt & exact failure boundary verification
+# # 5. BFV: fresh encrypt/decrypt & exact failure boundary verification
 # ----------------------------------------------------------------------
 def test_bfv_encrypt_decrypt_and_boundary() -> None:
     for q in (1024, (1 << 65) + 1):
@@ -215,7 +216,7 @@ def test_bfv_encrypt_decrypt_and_boundary() -> None:
 
 
 # ----------------------------------------------------------------------
-# 6. BFV: correctness of all 4 homomorphic operations (small & big q)
+# # 6. BFV: correctness of all 4 homomorphic operations (small & big q)
 # ----------------------------------------------------------------------
 def test_bfv_four_operations() -> None:
     # 6a. Ct + Pt: t | q gives zero added noise; t nmid q bounds noise step by r_t(q)
