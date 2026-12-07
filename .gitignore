@@ -174,3 +174,9 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
+.texpile
+paper/_draft/
+paper/output/*
+!paper/output/main.pdf
+!paper/output/main.bbl
+!paper/output/main.synctex.gz

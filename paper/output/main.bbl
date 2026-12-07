@@ -1,0 +1,111 @@
+\begin{thebibliography}{10}
+
+\bibitem{albrecht2018standard}
+\textsc{Albrecht, M., et~al.}
+\newblock Homomorphic encryption security standard.
+\newblock Tech. rep., HomomorphicEncryption.org (2018).
+
+\bibitem{albrecht2015hardness}
+\textsc{Albrecht, M.~R., Player, R., and Scott, S.}
+\newblock On the concrete hardness of learning with errors.
+\newblock \emph{Journal of Mathematical Cryptology}, \textbf{9} (2015), 169.
+
+\bibitem{brakerski2012}
+\textsc{Brakerski, Z.}
+\newblock Fully homomorphic encryption without modulus switching from classical
+  {GapSVP}.
+\newblock In \emph{Advances in Cryptology -- CRYPTO 2012} (2012).
+
+\bibitem{bgv2014}
+\textsc{Brakerski, Z., Gentry, C., and Vaikuntanathan, V.}
+\newblock (leveled) fully homomorphic encryption without bootstrapping.
+\newblock \emph{ACM Transactions on Computation Theory (TOCT)}, \textbf{6}
+  (2014).
+
+\bibitem{brown2001interval}
+\textsc{Brown, L.~D., Cai, T.~T., and DasGupta, A.}
+\newblock Interval estimation for a binomial proportion.
+\newblock \emph{Statistical Science}, \textbf{16} (2001), 101.
+
+\bibitem{casella2002statistical}
+\textsc{Casella, G. and Berger, R.~L.}
+\newblock \emph{Statistical Inference}.
+\newblock Duxbury, 2nd edn. (2002).
+
+\bibitem{ckks2017}
+\textsc{Cheon, J.~H., Kim, A., Kim, M., and Song, Y.}
+\newblock Homomorphic encryption for arithmetic of approximate numbers.
+\newblock In \emph{Advances in Cryptology -- ASIACRYPT 2017} (2017).
+
+\bibitem{chillotti2020tfhe}
+\textsc{Chillotti, I., Gama, N., Georgieva, M., and Izabach{\`e}ne, M.}
+\newblock {TFHE}: Fast fully homomorphic encryption over the torus.
+\newblock \emph{Journal of Cryptology}, \textbf{33} (2020), 34.
+
+\bibitem{costache2020evaluating}
+\textsc{Costache, A., Laine, K., and Player, R.}
+\newblock Evaluating the effectiveness of heuristic worst-case noise analysis
+  in {FHE}.
+\newblock In \emph{ESORICS 2020 (IACR ePrint 2019/493)} (2020).
+
+\bibitem{david2003order}
+\textsc{David, H.~A. and Nagaraja, H.~N.}
+\newblock \emph{Order Statistics}.
+\newblock Wiley, 3rd edn. (2003).
+
+\bibitem{dummit2004}
+\textsc{Dummit, D.~S. and Foote, R.~M.}
+\newblock \emph{Abstract Algebra}.
+\newblock Wiley, 3rd edn. (2004).
+
+\bibitem{fv2012}
+\textsc{Fan, J. and Vercauteren, F.}
+\newblock Somewhat practical fully homomorphic encryption.
+\newblock IACR Cryptology ePrint Archive, Report 2012/144 (2012).
+
+\bibitem{gentry2012aes}
+\textsc{Gentry, C., Halevi, S., and Smart, N.~P.}
+\newblock Homomorphic evaluation of the {AES} circuit.
+\newblock In \emph{Advances in Cryptology -- CRYPTO 2012} (2012).
+
+\bibitem{goldberg1991floating}
+\textsc{Goldberg, D.}
+\newblock What every computer scientist should know about floating-point
+  arithmetic.
+\newblock \emph{ACM Computing Surveys}, \textbf{23} (1991), 5.
+
+\bibitem{lpr2013ideal}
+\textsc{Lyubashevsky, V., Peikert, C., and Regev, O.}
+\newblock On ideal lattices and learning with errors over rings.
+\newblock \emph{Journal of the ACM}, \textbf{60} (2013).
+
+\bibitem{lpr2013toolkit}
+\textsc{Lyubashevsky, V., Peikert, C., and Regev, O.}
+\newblock A toolkit for {Ring-LWE} cryptography.
+\newblock In \emph{Advances in Cryptology -- EUROCRYPT 2013} (2013).
+
+\bibitem{micciancio2007gaussian}
+\textsc{Micciancio, D. and Regev, O.}
+\newblock Worst-case to average-case reductions based on gaussian measures.
+\newblock \emph{SIAM Journal on Computing}, \textbf{37} (2007), 267.
+
+\bibitem{peikert2016decade}
+\textsc{Peikert, C.}
+\newblock A decade of lattice cryptography.
+\newblock \emph{Foundations and Trends in Theoretical Computer Science},
+  \textbf{10} (2016), 283.
+
+\bibitem{sidak1967rectangular}
+\textsc{{\v{S}}id{\'a}k, Z.}
+\newblock Rectangular confidence regions for the means of multivariate normal
+  distributions.
+\newblock \emph{Journal of the American Statistical Association}, \textbf{62}
+  (1967), 626.
+
+\bibitem{wilson1927probable}
+\textsc{Wilson, E.~B.}
+\newblock Probable inference, the law of succession, and statistical inference.
+\newblock \emph{Journal of the American Statistical Association}, \textbf{22}
+  (1927), 209.
+
+\end{thebibliography}

@@ -1,0 +1,397 @@
+% !TeX encoding = UTF-8
+% !TeX program = pdflatex
+% !TeX spellcheck = en_US
+
+\documentclass[oneside,noexaminfo,english]{sapthesis}
+
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\usepackage{amssymb,amsthm}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=blue,
+    urlcolor=blue,
+    pdftitle={Statistical Analysis of Noise Growth and Decryption Failure in BFV Ring-LWE},
+    pdfauthor={Guglielmo Forte}
+}
+
+\graphicspath{{../figures/}{figures/}}
+
+% ======================================================================
+% Locked Notation & Markup Macros (consistent across the entire thesis)
+% ======================================================================
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\TT}{\mathbb{T}}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\DFR}{DFR}
+\DeclareMathOperator{\erfc}{erfc}
+\DeclareMathOperator{\erfcinv}{erfcinv}
+\DeclareMathOperator{\sign}{sign}
+
+\newcommand{\cmod}[2]{\left[#1\right]_{#2}}
+\newcommand{\round}[1]{\left\lfloor #1 \right\rceil}
+\newcommand{\floor}[1]{\left\lfloor #1 \right\rfloor}
+\newcommand{\ceil}[1]{\left\lceil #1 \right\rceil}
+\newcommand{\norminf}[1]{\left\|#1\right\|_{\infty}}
+\newcommand{\normone}[1]{\left\|#1\right\|_{1}}
+\newcommand{\normtwo}[1]{\left\|#1\right\|_{2}}
+
+% Standardized operation markup across prose, math, and tables
+\newcommand{\OpAddPt}{\ensuremath{\mathrm{Ct}+\mathrm{Pt}}}
+\newcommand{\OpAddCt}{\ensuremath{\mathrm{Ct}+\mathrm{Ct}}}
+\newcommand{\OpMulPt}{\ensuremath{\mathrm{Ct}\times\mathrm{Pt}}}
+\newcommand{\OpMulCt}{\ensuremath{\mathrm{Ct}\times\mathrm{Ct}}}
+
+% Theorem environments (numbered per chapter)
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{lemma}[definition]{Lemma}
+\newtheorem{proposition}[definition]{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}[definition]{Remark}
+
+% ======================================================================
+% Title-Page Metadata (replace placeholders with your details)
+% ======================================================================
+\title{Statistical Analysis of Noise Growth and Decryption Failure Thresholds in BFV Ring-LWE}
+\author{Guglielmo Forte}
+\IDnumber{2351773}
+\course{Statistics}
+\courseorganizer{Cybersecurity Master's Degree}
+\AcademicYear{2026/2027}
+\advisor{Prof. Tommaso Gastaldi}
+\authoremail{forte.2351773@uniroma1.it}
+\copyyear{2026}
+\thesistype{Statistics Course Project}
+\website{https://github.com/GuFo0/rlwe-noise-analysis}
+
+\begin{document}
+
+\frontmatter
+\maketitle
+
+
+\begin{abstract}
+Leveled homomorphic encryption over Ring Learning With Errors (RLWE) rings encodes messages alongside small discrete Gaussian noise that grows across sequential operations until crossing an algebraic decryption boundary. Classical worst-case infinity-norm bounds are notoriously pessimistic, inflating parameter sizes far beyond empirical requirements. This work develops and validates a statistical framework tracking error variance, Decryption Failure Rate ($\DFR$), and maximum safe operational depth ($k_{\rb{max}}$) across the four core homomorphic operations—\OpAddPt, \OpAddCt, \OpMulPt, and un-relinearized \OpMulCt—within the scale-invariant Brakerski--Fan--Vercauteren (BFV) scheme using binary secret keys $s \leftarrow R_2$. By isolating the effective decryption error $v_{\rb{dec}, k} = v_k - (r_t(q)/t)\,m_k$, we obtain exact variance predictions under both exact-dividing ($t \mid q$) and non-dividing ($t \nmid q$) moduli, demonstrate how binary-key spatial correlation invalidates textbook independence heuristics in multi-step \OpMulCt\ (resolving the discrepancy via canonical embedding spectral analysis), and model polynomial-level failure probabilities via folded-normal order statistics. Overflow-safe Monte Carlo simulations with 95\% Wilson score confidence intervals confirm tight agreement between predicted and empirical $k_{\rb{max}}$ across every regime, including a controlled $q = 5100$ versus $q = 5116$ case study illustrating the decisive role of the scalar modulus remainder $r_t(q)$.
+\end{abstract}
+
+\tableofcontents
+
+\mainmatter
+
+% ======================================================================
+\chapter{Introduction}\label{ch:intro}
+% ======================================================================
+
+Fully Homomorphic Encryption (FHE) enables computation directly on encrypted data without exposing secret keys. Whereas Torus FHE (TFHE)~\cite{chillotti2020tfhe} keeps noise bounded indefinitely by applying frequent functional bootstrapping over the real torus $\TT_n[x]$, leveled RLWE schemes such as BGV~\cite{bgv2014} and BFV~\cite{brakerski2012,fv2012} evaluate circuits up to a fixed depth $k$ over a discrete quotient ring $R_q = \ZZ_q[x]/(x^n + 1)$ without bootstrapping. Every operation injects or amplifies error inside the ciphertext until the accumulated noise crosses a hard algebraic threshold $\tau$, corrupting the underlying plaintext.
+
+Selecting practical RLWE parameters requires accurately predicting how many sequential operations ($k_{\rb{max}}$) can be executed safely before decryption fails. Textbook correctness proofs~\cite{fv2012} bound the $\ell_\infty$ error norm deterministically via the worst-case ring expansion factor $\delta_R = n$. While mathematically safe, worst-case bounds compound exponentially faster than real random fluctuations—by factors of $O(n^{k/2})$ under multiplication—forcing unnecessarily large moduli $q$ that degrade both security and efficiency~\cite{albrecht2015hardness,costache2020evaluating}.
+
+Conversely, heuristic average-case analyses track coefficient-wise error variance $\sigma_k^2$ under Gaussian and coefficient-independence assumptions~\cite{gentry2012aes}. As shown by Costache, Laine, and Player~\cite{costache2020evaluating}, independence heuristics can break down once repeated multiplications introduce spatial correlations or heavy tails.
+
+\paragraph{Contributions.}
+This project bridges cryptographic worst-case analysis and applied statistical modeling across the four fundamental homomorphic operations (\OpAddPt, \OpAddCt, \OpMulPt, and un-relinearized \OpMulCt) under the symmetric BFV scheme with binary secret keys $s \leftarrow R_2$~\cite{fv2012}:
+\begin{enumerate}[nosep]
+    \item We derive unified worst-case and statistical variance models for the \emph{effective decryption error} $v_{\rb{dec}, k}$, accounting exactly for non-dividing moduli ($t \nmid q$) via a telescoping plaintext cancellation.
+    \item We expose and resolve the breakdown of textbook independence in sequential \OpMulCt\ for binary secret keys using a canonical embedding spectral recursion.
+    \item We convert coefficient variance into full $\DFR(k)$ S-curves and closed-form/recursive $k_{\rb{max}}$ thresholds via order statistics, and validate every model against overflow-safe Python Monte Carlo simulations equipped with 95\% Wilson score confidence intervals.
+\end{enumerate}
+
+% ======================================================================
+\chapter{Cryptographic and Statistical Preliminaries}\label{ch:prelims}
+% ======================================================================
+
+\section{Polynomial Quotient Rings and Norms}\label{sec:rings}
+
+\begin{definition}[Cyclotomic Quotient Rings~\cite{dummit2004,fv2012,lpr2013toolkit}]\label{def:rings}
+Let $n = 2^\kappa \ge 2$ be a power of two. Define the integer cyclotomic ring $R = \ZZ[x]/(x^n + 1)$ and, for any integer modulus $p \ge 2$, the modular quotient ring $R_p = \ZZ_p[x]/(x^n + 1) = R / pR$.
+\end{definition}
+
+Because the quotient ideal $(x^n + 1)$ imposes $x^n \equiv -1$, any monomial of degree $kn + j$ ($0 \le j < n$) folds back below degree $n$ with sign $(-1)^k x^j$ (\emph{negacyclic convolution}). Power-of-two cyclotomics are standard in RLWE because $x^n + 1$ is irreducible over $\QQ$~\cite{lpr2013ideal}. Elements of $R$ and $R_p$ are represented by degree-$< n$ coefficient vectors $a = (a_0, \dots, a_{n-1})$.
+
+\begin{definition}[Centered Modular Reduction~\cite{fv2012}]\label{def:cmod}
+For an integer modulus $p \ge 2$, the centered reduction $\cmod{a}{p}$ maps each coefficient $a_i \in \ZZ$ uniquely into $(-p/2,\, p/2] \cap \ZZ = [-\floor{(p-1)/2},\, \floor{p/2}] \cap \ZZ$:
+\begin{equation}\label{eq:cmod}
+    \cmod{a_i}{p} =
+    \begin{cases}
+        (a_i \bmod p) - p & \text{if } (a_i \bmod p) > \floor{p/2},\\
+        a_i \bmod p & \text{otherwise},
+    \end{cases}
+\end{equation}
+where $a_i \bmod p \in \{0, \dots, p-1\}$.
+\end{definition}
+
+
+\section{Discrete Gaussian Error Distribution}\label{sec:gaussian}
+
+Since ring coefficients must be integers, RLWE samples fresh errors from the Discrete Gaussian distribution $\chi = \mathcal{D}_{\ZZ, \sigma}$~\cite{micciancio2007gaussian,peikert2016decade}.
+
+\begin{definition}[Discrete Gaussian Distribution]\label{def:dgauss}
+For standard deviation parameter $\sigma > 0$, a random integer $E \sim \mathcal{D}_{\ZZ, \sigma}$ has probability mass function
+\begin{equation}\label{eq:dgauss}
+    \PP(E = z) = \frac{\exp\!\left(-\frac{z^2}{2\sigma^2}\right)}{\sum_{j=-\infty}^{\infty}\exp\!\left(-\frac{j^2}{2\sigma^2}\right)}, \qquad z \in \ZZ.
+\end{equation}
+\end{definition}
+
+
+
+Note that for $\sigma >= 3$, $\EE[E] = 0$ by symmetry and $\Var(E) = \sigma^2$ up to a negligible error $< 10^{-8}$.
+
+
+
+\section{The Symmetric BFV Cryptosystem}\label{sec:bfv}
+
+Raw RLWE ($b = -as + \Delta m + e \pmod q$) cannot multiply two ciphertexts directly because the scaling factor squares to $\Delta^2$. We adopt the scale-invariant BFV scheme~\cite{brakerski2012,fv2012}, which rescales products over $R$ by $t/q$ and maintains a fixed decryption boundary across all depths without requiring modulus switching (unlike BGV~\cite{bgv2014}) while providing a sharp discrete failure boundary (unlike approximate CKKS~\cite{ckks2017}).
+
+Let $q > t \ge 2$ and write
+\begin{equation}\label{eq:bfv_params}
+    \Delta = \floor{\frac{q}{t}}, \qquad r_t(q) = q \bmod t \in \{0, \dots, t-1\}, \qquad q = \Delta t + r_t(q).
+\end{equation}
+Following Fan and Vercauteren~\cite[Section~3]{fv2012}, the secret key is sampled uniformly as $s \leftarrow R_2 = \{0, 1\}^n$, giving $\EE[s_i] = 1/2$, $\EE[s_i^2] = 1/2$, and $\Var(s_i) = 1/4$. To isolate the intrinsic noise propagation of the four operations without introducing public-key $u \in R_2$ bias across additions, we use \emph{symmetric BFV encryption}: given $m \in R_t$, sample $a \leftarrow R_q$ and $e \leftarrow \chi$, and set $C_0 = (\cmod{-as + \Delta m + e}{q},\; a) \in R_q^2$. Thus initial fresh noise is $v_0 = e$ with $\sigma_0 = \sigma$.
+
+A general degree-$D$ ciphertext $C = (c_0, \dots, c_D) \in R_q^{D+1}$ encrypting $m \in R_t$ satisfies the exact ring invariant
+\begin{equation}\label{eq:bfv_invariant}
+    C(s) := \sum_{j=0}^{D} c_j s^j = \Delta m + v + q r \quad \text{in } R,
+\end{equation}
+where $v = \cmod{C(s) - \Delta m}{q}$ is the \emph{critical noise} and $r \in R$ is the mod-$q$ wrapping quotient.
+
+\begin{lemma}[Exact BFV Decryption Boundary~{\cite[Lemma~1]{fv2012}}]\label{lem:decryption}
+Decryption computes $m' = \cmod{\round{\frac{t}{q}\cmod{C(s)}{q}}}{t}$. Define the \emph{effective decryption error}
+\begin{equation}\label{eq:vdec}
+    v_{\rb{dec}} := v - \frac{r_t(q)}{t} m.
+\end{equation}
+Up to exact half-integer rounding ties, $m' = m$ if and only if
+\begin{equation}\label{eq:threshold}
+    \norminf{v_{\rb{dec}}} < \tau := \frac{q}{2t}.
+\end{equation}
+\end{lemma}
+
+
+When $t \mid q$ ($r_t(q) = 0$), $v_{\rb{dec}} = v$ identically ($\tau = \Delta/2$). When $t \nmid q$, tracking $v_{\rb{dec}}$ ensures that our analytical failure criterion matches actual decryption failures exactly even for small $q$.
+
+\section{Order Statistics and Decryption Failure Rate}\label{sec:order_stats}
+
+Approximating the $n$ coefficients of $v_{\rb{dec}, k}$ at depth $k$ as zero-mean normal variates $\mathcal{N}(0, \sigma_{\rb{dec}, k}^2)$, a single coefficient exceeds $\tau$ with probability $p_{\rb{coeff}}(k) = \erfc\!\left(\frac{\tau}{\sqrt{2}\,\sigma_{\rb{dec}, k}}\right)$. Because decryption fails if \emph{any} of the $n$ coefficients crosses $\tau$, folded-normal order statistics~\cite{casella2002statistical,david2003order} and Boole's union bound give
+\begin{equation}\label{eq:dfr}
+    \DFR_{\rb{indep}}(k) = 1 - \left(1 - p_{\rb{coeff}}(k)\right)^n
+    \;\le\; \min\!\big(1,\, n \cdot p_{\rb{coeff}}(k)\big) = \DFR_{\rb{union}}(k).
+\end{equation}
+Even when \OpMulCt\ introduces positive Gaussian correlation across coefficients, \v{S}id\'ak's inequality~\cite{sidak1967rectangular} guarantees that $\DFR_{\rb{indep}}(k)$ remains a valid conservative upper bound. Inverting $\DFR_{\rb{indep}}(k) \le \epsilon_{\rb{target}}$ for a target failure rate $\epsilon_{\rb{target}} \in (0, 1)$ yields the critical standard deviation threshold
+\begin{equation}\label{eq:sigma_crit}
+    \sigma_{\rb{dec}, k} \le \sigma_{\rb{crit}}(\epsilon_{\rb{target}})
+    := \frac{\tau}{\sqrt{2}\,\erfcinv\!\left(1 - (1 - \epsilon_{\rb{target}})^{1/n}\right)},
+\end{equation}
+and inverting $(1 - p_{\rb{coeff}})^n = q_{\rb{prob}}$ gives the theoretical $q_{\rb{prob}}$-quantile of $\norminf{v_{\rb{dec}, k}}$:
+\begin{equation}\label{eq:max_quantile}
+    B_{q_{\rb{prob}}}(k) = \sqrt{2}\,\sigma_{\rb{dec}, k}\,\erfcinv\!\left(1 - q_{\rb{prob}}^{1/n}\right).
+\end{equation}
+For $n = 256$, median failure ($\epsilon_{\rb{target}} = 0.50$) occurs at $\sigma_{\rb{crit}}(0.50) \approx \tau/3.00$, not $\sigma_{\rb{dec}, k} = \tau$, because taking the maximum over $n$ coefficients amplifies tail events.
+
+% ======================================================================
+\chapter{Theoretical Noise Growth Analysis}\label{ch:theory}
+% ======================================================================
+
+\section{Product-Variance Identity and Input Moments}\label{sec:moments}
+
+For independent random variables $X, Y$, $\Var(XY) = \EE[X^2]\EE[Y^2] - (\EE[X]\EE[Y])^2$~\cite{casella2002statistical}. When $\EE[X] = 0$, this reduces to $\Var(XY) = \Var(X)\EE[Y^2]$, meaning multiplication by binary $s \leftarrow R_2$ scales variance by $\EE[s_i^2] = 1/2$ rather than $\Var(s_i) = 1/4$. For uniform centered plaintexts $m \leftarrow R_t$, discrete uniform moments~\cite{casella2002statistical,costache2020evaluating} give
+\begin{equation}\label{eq:msg_moments}
+    \Var(m_i) = \frac{t^2 - 1}{12}, \qquad
+    \sigma_m^2 := \EE[m_i^2] =
+    \begin{cases}
+        \dfrac{t^2 - 1}{12} & \text{if } t \text{ is odd},\\[6pt]
+        \dfrac{t^2 + 2}{12} & \text{if } t \text{ is even}.
+    \end{cases}
+\end{equation}
+Let $c_r := \left(\frac{r_t(q)}{t}\right)^2 \Var(m_i)$ denote the single-plaintext decryption-leak variance, $B_m = \floor{t/2}$ the hard plaintext coefficient bound, and $B_0 = 6\sigma$ the high-probability fresh noise bound~\cite{fv2012,gentry2012aes}. We denote by $B_{\rb{WC}, k}$ the deterministic worst-case upper bound on $\norminf{v_{\rb{dec}, k}}$.
+
+\section{Sequential Chains Across the Four Operations}\label{sec:four_ops}
+
+Starting from a fresh ciphertext $C_0$ ($k = 0$), we evaluate $C_k = C_{k-1} \odot X_k^{\rp{fresh}}$ for each operation and track the effective decryption error variance $\sigma_{\rb{dec}, k}^2$ alongside the worst-case bound $B_{\rb{WC}, k}$.
+
+\subsection{\texorpdfstring{\OpAddPt}{Ct + Pt} (Ciphertext + Plaintext)}\label{subsec:add_pt}
+
+Adding an unencrypted plaintext $m'_k \in R_t$ shifts the stored ciphertext message by $m'_k$ without introducing fresh Gaussian noise. When $t \mid q$ ($r_t(q) = 0$), modular plaintext wrap-around produces exact multiples of $q$ and vanishes, leaving $v_{\rb{dec}, k} = v_0$ identically. When $t \nmid q$, however, each addition leaks $-\frac{r_t(q)}{t} m'_j$ into the effective decryption error from Lemma~\ref{lem:decryption}:
+\begin{equation}\label{eq:vdec_add_pt}
+    v_{\rb{dec}, k} = v_0 - \frac{r_t(q)}{t}\left(m_0 + \sum_{j=1}^{k} m'_j\right).
+\end{equation}
+Because $v_0, m_0, m'_1, \dots, m'_k$ are mutually independent, variances add directly:
+\begin{equation}\label{eq:var_add_pt}
+    \sigma_{\rb{dec}, k}^2 = \sigma_0^2 + (k + 1)c_r, \qquad
+    B_{\rb{WC}, k} = B_0 + k\, r_t(q) + \frac{r_t(q) B_m}{t}.
+\end{equation}
+Thus, when $t \mid q$ noise never grows ($k_{\rb{max}} = \infty$), whereas when $t \nmid q$ standard deviation grows slowly as $O(\sqrt{k})$, yielding $k_{\rb{max}}(\epsilon_{\rb{target}}) = \floor{(\sigma_{\rb{crit}}^2 - \sigma_0^2)/c_r} - 1$.
+
+\subsection{\texorpdfstring{\OpAddCt}{Ct + Ct} (Ciphertext + Ciphertext)}\label{subsec:add_ct}
+
+Adding $k + 1$ independent ciphertexts $C_k = C_0 + \sum_{j=1}^{k} C_j^{\rp{fresh}} \pmod q$ sums their fresh Gaussian errors as well as their plaintext-leak contributions:
+\begin{equation}\label{eq:var_add_ct}
+    \sigma_{\rb{dec}, k}^2 = (k + 1)\left(\sigma_0^2 + c_r\right), \qquad
+    B_{\rb{WC}, k} = (k + 1) B_0 + k\, r_t(q) + \frac{r_t(q) B_m}{t}.
+\end{equation}
+Standard deviation therefore follows random-walk scaling $\propto \sqrt{k + 1}$, and the maximum safe depth $k_{\rb{max}}(\epsilon_{\rb{target}}) = \floor{\sigma_{\rb{crit}}^2 / (\sigma_0^2 + c_r)} - 1$ grows quadratically with the noise-to-signal ratio $\tau / \sigma_0$.
+
+\subsection{\texorpdfstring{\OpMulPt}{Ct x Pt} (Ciphertext \texorpdfstring{$\times$}{x} Plaintext)}\label{subsec:mul_pt}
+
+Multiplying a ciphertext $C_{k-1}$ by an unencrypted plaintext $m'_k \in R_t$ scales the invariant equation~\eqref{eq:bfv_invariant} directly by $m'_k$, multiplying the prior noise $v_{k-1}$ by $m'_k$. Because each coefficient of a polynomial product in $R$ is the sum of $n$ independent pairwise terms $m'_{k,i}\,v_{k-1,j}$, each step multiplies the noise variance by $n\,\sigma_m^2$:
+\begin{equation}\label{eq:var_mul_pt}
+    \sigma_{\rb{dec}, k}^2 \approx \left(n\,\sigma_m^2\right)^k \sigma_0^2 + c_r, \qquad
+    B_{\rb{WC}, k} \approx (n B_m)^k B_0.
+\end{equation}
+Comparing worst-case growth ($n B_m \approx n t/2$ per step) with statistical standard deviation growth ($\sqrt{n}\,\sigma_m \approx \sqrt{n/12}\,t$ per step) highlights an exponential $O(n^{k/2})$ gap, while $k_{\rb{max}}(\epsilon_{\rb{target}}) \approx \floor{2\ln(\sigma_{\rb{crit}}/\sigma_0)/\ln(n\sigma_m^2)}$ grows only logarithmically in $\tau/\sigma_0$.
+
+\subsection{\texorpdfstring{\OpMulCt}{Ct x Ct} (Ciphertext \texorpdfstring{$\times$}{x} Ciphertext)}\label{subsec:mul_ct}
+
+Multiplying two ciphertexts over $R$ and rescaling by $t/q$~\cite{fv2012} mixes each ciphertext's random mask and secret key with the other's noise, amplifying error by $O(t\, n)$ already at the first multiplication ($\sigma_{\rb{dec}, 1}^2 \approx \frac{t^2 n^2}{12}\sigma_0^2 + c_r$). Without relinearization, the ciphertext degree grows linearly as $D_k = k + 1$ across sequential multiplications, introducing higher powers $s^2, \dots, s^k$ of the secret key into subsequent noise terms.
+
+\paragraph{Uncorrelated Heuristics vs.\ Binary-Key Correlation ($k \ge 2$).}
+Standard textbook heuristics~\cite{costache2020evaluating} assume that polynomial coefficients remain uncorrelated across steps (yielding an uncorrelated baseline $\sigma_{\rb{naive}, k}$ where energy scales as $(n/2)^j$ per power of $s$). At $k = 1$, only $s^1$ appears, so $\sigma_{\rb{naive}, 1}$ matches simulation closely. For $k \ge 2$, however, binary secret keys $s_i \sim \mathrm{Bernoulli}(1/2)$ have non-zero mean $1/2$: terms inside $s^2, s^3, \dots$ add constructively rather than canceling, introducing strong spatial correlation across coefficients (inflating $\EE[\normtwo{s^2}^2]$ from $(n/2)^2$ to $\approx n^3/48$, over $10\x$ larger at $n = 128$) and causing $\sigma_{\rb{naive}, k}$ to underestimate real noise.
+
+\paragraph{Frequency Domain Variance Tracking.}
+To capture this correlation cleanly, we transform polynomials into the frequency domain (canonical embedding via twisted FFT~\cite{lpr2013toolkit}), where polynomial multiplication becomes element-wise multiplication and spatial correlations decouple. Conditioning on a sampled key $s$, we track the variance $P_k(m \mid s)$ of each frequency component $m$ recursively and recover the exact coefficient variance via Parseval's identity:
+\begin{equation}\label{eq:spectral_parseval}
+    \sigma_{\rb{dec}, k}^2 = \frac{1}{n^2}\sum_{m=0}^{n-1} \EE_s\!\left[P_k(m \mid s)\right] + c_r.
+\end{equation}
+The resulting $k_{\rb{max}}(\epsilon_{\rb{target}})$ is obtained numerically by finding the largest $k$ where $\DFR_{\rb{indep}}(k) \le \epsilon_{\rb{target}}$ in Eq.~\eqref{eq:dfr}.
+
+\begin{table}[t]
+\centering
+\caption{Summary of theoretical noise scaling laws and operational depth $k_{\rb{max}}$ across the four sequential operations.}\label{tab:scaling_summary}
+{\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Operation} & \textbf{Worst-Case $B_{\rb{WC}, k}$} & \textbf{Std.\ Dev.\ $\sigma_{\rb{dec}, k}$} & \textbf{$k_{\rb{max}}$ Scaling in $\tau/\sigma_0$} \\
+\midrule
+\OpAddPt\ ($t \mid q$) & $B_0$ & $\sigma_0$ (constant) & $\infty$ \\
+\OpAddPt\ ($t \nmid q$) & $O(k\,r_t(q))$ & $O\big(r_t(q)\sqrt{k}\big)$ & Quadratic in $\tau/r_t(q)$ \\
+\OpAddCt & $O(k\, B_0)$ & $O(\sigma_0\sqrt{k})$ & Quadratic in $\tau/\sigma_0$ \\
+\OpMulPt & $O\big((n B_m)^k B_0\big)$ & $O\big((\sqrt{n}\sigma_m)^k \sigma_0\big)$ & Logarithmic in $\tau/\sigma_0$ \\
+\OpMulCt\ (unrelin.) & $O\big((t n^2)^k B_0\big)$ &
+\begin{tabular}{@{}c@{}}Spectral\\ ($O(t n^{3/2})$/step, $k \ge 2$)\end{tabular} &
+\begin{tabular}{@{}c@{}}Logarithmic\\ (degree-amplified)\end{tabular} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+% ======================================================================
+\chapter{Simulation Methodology and Empirical Results}\label{ch:results}
+% ======================================================================
+
+\section{Overflow-Safe Python Simulator and Statistical Protocol}\label{sec:sim_setup}
+
+All simulations were executed in Python \footnote{The complete simulation codebase, unit tests, and plotting scripts are publicly available at \url{https://github.com/GuFo0/rlwe-noise-analysis}.} using a modular BFV engine separating exact cyclotomic ring arithmetic, reproducible discrete Gaussian sampling (truncated at $10\sigma$, tail mass $< 4 \x 10^{-22}$), and analytical curve evaluation. Unreduced \OpMulCt\ products reach $n q^2/4$ ($\sim 2^{75}$ for $q \approx 2^{35}$), exceeding both 53-bit \texttt{float64} exact integer precision~\cite{goldberg1991floating} and 64-bit \texttt{int64}. Our arithmetic layer automatically dispatches between fast \texttt{int64} and arbitrary-precision Python integers (\texttt{dtype=object}) whenever $n \norminf{a}\norminf{b} > 2^{61}$, and computes $\round{\frac{t}{q}(\cdot)}$ via exact integer division. Similarly, DFR formulas~\eqref{eq:dfr}--\eqref{eq:sigma_crit} use numerically stable logarithmic evaluation (avoiding floating-point cancellation near $1.0$ when probabilities drop below $10^{-16}$~\cite{goldberg1991floating}).
+
+Under full 128-bit cryptographic moduli ($q \approx 2^{109}$)~\cite{albrecht2018standard}, \OpAddCt\ would require $\sim 10^{55}$ steps to fail, making direct simulation impossible. Following empirical FHE methodology~\cite{costache2020evaluating}, we retain realistic $\sigma = 3.2$ and power-of-two $n \in \{64, 128, 256\}$ (preserving CLT convergence) while scaling $q$ per operation regime (Table~\ref{tab:exp_params}) so failure transitions occur within observable horizons.
+
+\begin{table}[t]
+\centering
+\caption{Experimental parameter configurations ($\sigma = 3.2$, symmetric BFV, $s \leftarrow R_2$).}\label{tab:exp_params}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Experiment} & $n$ & $q$ & $t$ & $\Delta$ & $r_t(q)$ & $\tau$ & \textbf{Trials $M$} \\
+\midrule
+\OpAddPt\ ($t \mid q$) & $256$ & $5{,}100$ & $17$ & $300$ & $0$ & $150.00$ & $1{,}000$ \\
+\OpAddPt\ ($t \nmid q$) & $256$ & $5{,}116$ & $17$ & $300$ & $16$ & $150.47$ & $1{,}000$ \\
+\OpAddCt\ ($t \nmid q$) & $256$ & $5{,}116$ & $17$ & $300$ & $16$ & $150.47$ & $1{,}000$ \\
+\OpMulPt\ ($t \nmid q$) & $64$ & $3{,}800{,}000$ & $3$ & $1{,}266{,}666$ & $2$ & $633{,}333.33$ & $1{,}000$ \\
+\OpMulCt\ ($t \nmid q$) & $128$ & $2^{35} + 3$ & $5$ & $6{,}871{,}947{,}674$ & $1$ & $3.44 \x 10^9$ & $300$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Over $M$ independent trials at each depth $k$, we measure the pooled coefficient standard deviation $\hat{\sigma}_{\rb{dec}, k}$ across all $M \cdot n$ observed error values, the empirical 5\%, 50\%, and 95\% quantiles of $\norminf{v_{\rb{dec}, k}}$, and the empirical failure rate $\hat{p}_k = (\text{failures}_k)/M$ with 95\% Wilson score confidence intervals~\cite{wilson1927probable,brown2001interval}, which avoid the $[0, 0]$ collapse of Wald intervals at $\hat{p}_k \in \{0, 1\}$.
+
+\section{Validation Across All Four Operations}\label{sec:validation}
+
+Table~\ref{tab:kmax_results} summarizes theoretical versus empirical maximum safe depths at both the $1\%$ tail tolerance and the $50\%$ median failure threshold. Across every regime, theoretical predictions match Monte Carlo observations within at most $1$ step at $k_{\rb{max}}(50\%)$ and $3$ steps at $k_{\rb{max}}(1\%)$.
+
+\begin{table}[t]
+\centering
+\caption{Theoretical vs.\ empirical maximum operational depth $k_{\rb{max}}$ across all experiments.}\label{tab:kmax_results}
+{\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{$k_{\rb{max}}(1\%)$}} & \multicolumn{2}{c}{\textbf{$k_{\rb{max}}(50\%)$}} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6}
+\textbf{Experiment} & \multicolumn{1}{c}{$\tau$} & \textbf{Theory} & \textbf{Empirical} & \textbf{Theory} & \textbf{Empirical} \\
+\midrule
+\OpAddPt\ ($t \mid q$) & $150.00$ & $\infty$ & $>200$ (0 fail) & $\infty$ & $>200$ (0 fail) \\
+\OpAddPt\ ($t \nmid q$) & $150.47$ & $61$ & $64$ & $116$ & $117$ \\
+\OpAddCt\ ($t \nmid q$) & $150.47$ & $41$ & $43$ & $78$ & $78$ \\
+\OpMulPt\ ($t \nmid q$) & $633{,}333.33$ & $5$ & $5$ & $5$ & $6$ \\
+\OpMulCt\ ($t \nmid q$) & $3.44 \x 10^9$ & $3$ & $3$ & $3$ & $3$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth]{fig_std_growth.pdf}
+    \caption{Coefficient standard deviation growth $\hat{\sigma}_{\rb{dec}, k}$ vs.\ analytical predictions $\sigma_{\rb{dec}, k}$ across all four operations (points past $0.4\,q$ are masked to avoid modulo-$q$ wrapping artifacts).}\label{fig:std_growth}
+\end{figure}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth]{fig_max_norm_vs_threshold.pdf}
+    \caption{Empirical median and 5\%--95\% spread of $\norminf{v_{\rb{dec}, k}}$ compared against the Gaussian order-statistic median, the deterministic FV12 worst-case bound $B_{\rb{WC}, k}$, and the failure boundary $\tau$.}\label{fig:max_norm}
+\end{figure}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth]{fig_dfr_curves.pdf}
+    \caption{Empirical Decryption Failure Rate with 95\% Wilson score confidence intervals against order-statistic $\DFR_{\rb{indep}}(k)$ and union bound $\DFR_{\rb{union}}(k)$, highlighting theoretical and empirical $k_{\rb{max}}(50\%)$.}\label{fig:dfr_curves}
+\end{figure}
+
+\paragraph{Error Growth and the \OpMulCt\ Spectral Gap.}
+Figure~\ref{fig:std_growth} confirms $\sqrt{k}$ sub-linear growth for \OpAddPt\ and \OpAddCt, exact log-linear exponential scaling for \OpMulPt, and the critical divergence in \OpMulCt: at $k = 1$, the textbook independence curve $\sigma_{\rb{naive}, k}$ matches simulation, whereas at $k \ge 2$ it substantially underestimates empirical error, while the spectral model~\eqref{eq:spectral_parseval} tracks the Monte Carlo trajectory accurately.
+
+\paragraph{Worst-Case Bounds and Failure Curves.}
+Figure~\ref{fig:max_norm} compares the observed maximum error $\norminf{v_{\rb{dec}, k}}$ against the deterministic worst-case bound $B_{\rb{WC}, k}$. On multiplication (\OpMulPt\ and \OpMulCt), the worst-case bound is far higher than the errors actually seen in simulation, whereas our Gaussian median prediction~\eqref{eq:max_quantile} stays right in the middle of the simulated 5\%--95\% range. In Figure~\ref{fig:dfr_curves}, the exact failure curve $\DFR_{\rb{indep}}(k)$ matches the observed rise from $0$ to $1$ well, while the simpler union bound $\DFR_{\rb{union}}(k)$ grows past $1$ once failure probabilities become moderate. The small 2--3 step differences in $k_{\rb{max}}(1\%)$ for \OpAddPt\ and \OpAddCt\ reflect normal sampling noise over $M = 1{,}000$ trials (along with uniform plaintext sums having slightly lighter tails than a pure Gaussian), and in \OpMulPt\ the step $k = 6$ happens to fall right near $50\%$ failure, shifting the threshold by one step ($5$ vs.\ $6$).
+
+\section{Case Study: Dividing vs.\ Non-Dividing \texorpdfstring{\OpAddPt}{Ct + Pt}}\label{sec:dividing_case}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig_add_plain_dividing.pdf}
+    \caption{Direct comparison of \OpAddPt\ under exact divisibility ($t \mid q$ at $q = 5100$, $r_t(q) = 0$) versus non-divisibility ($t \nmid q$ at $q = 5116$, $r_t(q) = 16$) at fixed $\Delta = 300$, $t = 17$, and $n = 256$.}\label{fig:dividing_case}
+\end{figure}
+
+Figure~\ref{fig:dividing_case} isolates the impact of $r_t(q)$ by comparing $q = 5100$ ($17 \mid 5100$, $\tau = 150.00$) against $q = 5116$ ($17 \nmid 5116$, $\tau = 150.47$) at identical $\Delta = 300$. Remarkably, even though $q = 5100$ is \emph{smaller}, it exhibits zero noise growth ($\hat{\sigma}_{\rb{dec}, 0} = \hat{\sigma}_{\rb{dec}, 200} = 3.2054$, $0$ failures across all $200{,}000$ ciphertext steps), whereas $q = 5116$ suffers $-16\,w_k$ wrap-around drift and reaches $50\%$ failure at $k_{\rb{max}} = 117$.
+
+% ======================================================================
+\chapter{Conclusions and Modular Extensions}\label{ch:conclusions}
+% ======================================================================
+
+We derived and empirically validated a statistical noise propagation framework for leveled BFV RLWE across all four core operations. The operational limits span three distinct regimes: constant zero-growth ($k_{\rb{max}} = \infty$) for \OpAddPt\ when $t \mid q$, quadratic depth scaling $O(\tau^2/\sigma_0^2)$ under additive accumulation (\OpAddCt\ and $t \nmid q$ \OpAddPt), and logarithmic depth scaling under multiplicative operations (\OpMulPt\ and \OpMulCt), where worst-case bounds over-estimate noise exponentially. Furthermore, binary secret keys $s \leftarrow R_2$ induce spatial correlations in multi-step \OpMulCt\ that are missed by white-noise heuristics but accurately captured by canonical embedding spectral tracking.
+
+\paragraph[]{Modular Extensions}
+Both our mathematical formulation and Python architecture remain intentionally modular, pointing to three natural directions for future work that bring this analysis closer to realistic deployment scenarios:
+\begin{enumerate}[nosep]
+    \item \textbf{Relinearization:} Attaching FV12 base-$T$ relinearization~\cite[Section~4]{fv2012} via the \texttt{relinearizer} hook on \texttt{BFVScheme.mul} to compress degree $2 \to 1$ at each \OpMulCt\ step, trading degree-growth noise for an additive key-switching variance term.
+    \item \textbf{Public-Key Encryption:} Extending fresh encryption from symmetric keys ($\sigma_0^2 = \sigma^2$) to FV12 public-key encryption ($\sigma_0^2 = (n+1)\sigma^2$) while accounting for the coherent $O(k)$ mean drift introduced by binary $u \in R_2$ in \OpAddCt.
+    \item \textbf{Modulus-Switching:} Inserting modulus-switching rescaling between multiplicative levels to slow exponential noise growth and evaluate deeper circuits.
+\end{enumerate}
+
+
+% ======================================================================
+\backmatter
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\bibname}
+\bibliographystyle{sapthesis} % Standard alphabetical order (use `plain` if sapthesis.bst is absent)
+\bibliography{references}
+
+\end{document}
